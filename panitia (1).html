@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#17101a">
+<title>Panel Panitia — Forza Tiket</title>
+<style>
+  :root{--ink:#17101a;--panel:#231824;--panel2:#2d2030;--line:#47364e;--paper:#f6efe4;--muted:#b9abbe;--tape:#ffd23f;--flame:#ff5a2c;--ok:#5fe08a;--bad:#ff8b8b;
+    --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none!important}
+  body{background:var(--ink);color:var(--paper);font-family:var(--body);line-height:1.5;-webkit-font-smoothing:antialiased;padding-bottom:40px}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:3px solid var(--tape);outline-offset:2px;border-radius:6px}
+  .wrap{max-width:760px;margin:0 auto;padding:16px 14px}
+  h1{font-size:20px}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+  .muted{color:var(--muted);font-size:13px}
+  input{width:100%;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:#120b15;font-size:16px}
+  input:focus{outline:none;border-color:var(--tape)}
+  label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
+  .btn{border:0;border-radius:12px;padding:11px 16px;font-weight:700;background:var(--tape);color:var(--ink)}
+  .btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--paper)}
+  .btn.sm{padding:8px 12px;font-size:14px;border-radius:10px}
+  .btn.ok{background:var(--ok)}
+  .btn.bad{background:transparent;border:1.5px solid var(--bad);color:var(--bad)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  .err{color:var(--bad);font-size:14px;margin-top:10px;min-height:20px}
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+  @media(min-width:600px){.stats{grid-template-columns:repeat(4,1fr)}}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .stat b{display:block;font-size:20px;color:var(--tape)}
+  .stat span{font-size:12px;color:var(--muted)}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+  .chip{border:1.5px solid var(--line);background:transparent;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600}
+  .chip.on{background:var(--tape);border-color:var(--tape);color:var(--ink)}
+  .row1{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .kode{font-weight:800;font-size:18px;letter-spacing:.03em}
+  .badge{font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;white-space:nowrap}
+  .b-menunggu{background:rgba(255,210,63,.15);color:var(--tape)}
+  .b-lunas{background:rgba(95,224,138,.15);color:var(--ok)}
+  .b-masuk{background:var(--ok);color:var(--ink)}
+  .kv{display:grid;grid-template-columns:90px 1fr;gap:2px 10px;font-size:14px;margin:10px 0}
+  .kv dt{color:var(--muted)}
+  .late{color:var(--bad);font-weight:700}
+  .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .empty{text-align:center;color:var(--muted);padding:30px 0}
+</style>
+</head>
+<body>
+
+<main id="login" class="wrap">
+  <div class="card" style="margin-top:40px">
+    <h1>Panel Panitia</h1>
+    <p class="muted">Forza Tiket Film — Mafia Kawe</p>
+    <form id="fLogin">
+      <label for="em">Email</label>
+      <input id="em" type="email" autocomplete="username" required>
+      <label for="pw">Kata sandi</label>
+      <input id="pw" type="password" autocomplete="current-password" required>
+      <div class="err" id="eLogin" role="alert"></div>
+      <button class="btn" id="bLogin" style="width:100%;margin-top:6px">Masuk</button>
+    </form>
+  </div>
+</main>
+
+<main id="app" class="wrap" hidden>
+  <div class="top">
+    <div><h1>Panel Panitia</h1><div class="muted" id="upd">Memuat…</div></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn ghost sm" id="bRefresh">Muat ulang</button>
+      <button class="btn ghost sm" id="bOut">Keluar</button>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="sAll">0</b><span>Pesanan</span></div>
+    <div class="stat"><b id="sWait">0</b><span>Menunggu bayar</span></div>
+    <div class="stat"><b id="sPaid">0</b><span>Lunas</span></div>
+    <div class="stat"><b id="sSum">Rp 0</b><span>Uang lunas</span></div>
+  </div>
+  <input id="q" type="search" placeholder="Cari kode, nama, atau kelas" aria-label="Cari pesanan">
+  <div class="filters" id="filters"></div>
+  <div class="err" id="eApp" role="alert"></div>
+  <div id="list"></div>
+</main>
+
+<script>
+/* ============ PENGATURAN ============ */
+const CFG = {
+  db: "https://forza-b954d-default-rtdb.asia-southeast1.firebasedatabase.app",
+  apiKey: "AIzaSyAE6QIyz0Ov-OmsW7MtEJu7kSMqgBP3hYU",   // Firebase: Project settings > General > Web API Key
+  menitBatas: 15                        // batas waktu bayar (menit)
+};
+/* ===================================== */
+const $ = id => document.getElementById(id);
+const rp = n => "Rp " + Number(n || 0).toLocaleString("id-ID");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const HARI = { sel: "Selasa 15/12", rab: "Rabu 16/12", kam: "Kamis 17/12" };
+
+/* ---------- Login (Firebase Authentication via REST) ---------- */
+let auth = null;
+function setAuth(id, rt, sec){
+  auth = { id, rt, exp: Date.now() + sec * 1000 - 60000 };
+  try { sessionStorage.setItem("fzp_rt", rt); } catch(e){}
+}
+async function signIn(email, pw){
+  const r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + CFG.apiKey, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password: pw, returnSecureToken: true })
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error((j.error && j.error.message) || "GAGAL");
+  setAuth(j.idToken, j.refreshToken, +j.expiresIn);
+}
+async function token(){
+  if (!auth) throw new Error("BELUM_LOGIN");
+  if (Date.now() > auth.exp){
+    const r = await fetch("https://securetoken.googleapis.com/v1/token?key=" + CFG.apiKey, {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(auth.rt)
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error("SESI_HABIS");
+    setAuth(j.id_token, j.refresh_token, +j.expires_in);
+  }
+  return auth.id;
+}
+async function db(method, path, body){
+  const t = await token();
+  const r = await fetch(CFG.db.replace(/\/$/, "") + "/" + path + ".json?auth=" + t, {
+    method, cache: "no-store",
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (r.status === 401 || r.status === 403) throw new Error("IZIN");
+  if (!r.ok) throw new Error("http " + r.status);
+  return r.json();
+}
+const pesanLogin = m =>
+  /INVALID_LOGIN|INVALID_PASSWORD|EMAIL_NOT_FOUND/.test(m) ? "Email atau kata sandi salah." :
+  /TOO_MANY/.test(m) ? "Terlalu banyak percobaan. Coba lagi beberapa menit lagi." :
+  /API_KEY/.test(m) ? "Web API Key di panitia.html belum benar." : "Gagal masuk: " + m;
+
+$("fLogin").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("eLogin").textContent = "";
+  if (CFG.apiKey.startsWith("ISI_")){ $("eLogin").textContent = "Web API Key di panitia.html belum diisi."; return; }
+  $("bLogin").disabled = true;
+  try { await signIn($("em").value.trim(), $("pw").value); await start(); }
+  catch(err){ $("eLogin").textContent = pesanLogin(err.message); }
+  $("bLogin").disabled = false;
+});
+$("bOut").addEventListener("click", () => {
+  auth = null; clearInterval(timer);
+  try { sessionStorage.removeItem("fzp_rt"); } catch(e){}
+  $("app").hidden = true; $("login").hidden = false; $("pw").value = "";
+});
+
+/* ---------- Data pesanan ---------- */
+let orders = [], filter = "all", timer = null, busy = false;
+
+function build(kursi, pesanan){
+  const map = {};
+  for (const [sk, seats] of Object.entries(kursi || {})){
+    for (const [id, v] of Object.entries(seats || {})){
+      const kode = (v && v.o) || "?";
+      const o = map[kode] || (map[kode] = { kode, seats: [], t: 0 });
+      o.seats.push({ sk, id, s: v.s, m: v.m });
+      o.t = Math.max(o.t, v.t || 0);
+    }
+  }
+  return Object.values(map).map(o => {
+    const p = (pesanan || {})[o.kode] || {};
+    o.seats.sort((a, b) => a.sk.localeCompare(b.sk) || a.id.localeCompare(b.id, "id", { numeric: true }));
+    const paid = o.seats.every(s => s.s === "lunas"), inn = paid && o.seats.every(s => s.m);
+    const [sk0] = o.seats[0] ? [o.seats[0].sk] : [""];
+    return Object.assign(o, {
+      nama: p.n, kelas: p.k, wa: p.w, total: p.tot, paket: p.p, catatan: p.c,
+      jadwal: p.j || ((HARI[sk0.split("-")[0]] || sk0) + ", sesi " + (sk0.split("-")[1] || "?")),
+      status: inn ? "masuk" : paid ? "lunas" : "menunggu"
+    });
+  }).sort((a, b) => b.t - a.t);
+}
+const umur = t => t ? Math.max(0, Math.floor((Date.now() - t) / 60000)) : null;
+const fmtUmur = m => m === null ? "-" : m < 1 ? "baru saja" : m < 60 ? m + " menit lalu" : Math.floor(m / 60) + " jam " + (m % 60) + " menit lalu";
+const waNo = w => { const d = String(w || "").replace(/\D/g, ""); return d.startsWith("0") ? "62" + d.slice(1) : d; };
+
+function render(){
+  const all = orders;
+  $("sAll").textContent = all.length;
+  $("sWait").textContent = all.filter(o => o.status === "menunggu").length;
+  $("sPaid").textContent = all.filter(o => o.status !== "menunggu").length;
+  $("sSum").textContent = rp(all.filter(o => o.status !== "menunggu").reduce((a, o) => a + (+o.total || 0), 0));
+  const cnt = k => k === "all" ? all.length : all.filter(o => o.status === k).length;
+  $("filters").innerHTML = [["all", "Semua"], ["menunggu", "Menunggu"], ["lunas", "Lunas"], ["masuk", "Sudah masuk"]]
+    .map(([k, l]) => `<button type="button" class="chip${filter === k ? " on" : ""}" data-f="${k}">${l} (${cnt(k)})</button>`).join("");
+  const q = $("q").value.trim().toLowerCase();
+  const rows = all.filter(o => (filter === "all" || o.status === filter) &&
+    (!q || [o.kode, o.nama, o.kelas].some(x => String(x || "").toLowerCase().includes(q))));
+  $("list").innerHTML = rows.length ? rows.map(card).join("") : '<div class="empty">Belum ada pesanan yang cocok.</div>';
+}
+function card(o){
+  const age = umur(o.t), late = o.status === "menunggu" && age !== null && age > CFG.menitBatas;
+  const seats = o.seats.map(s => s.id).join(", ");
+  const msg = o.status === "menunggu"
+    ? `Halo ${o.nama || ""}, pesanan ${o.kode} (total ${rp(o.total)}) belum kami terima pembayarannya. Mohon kirim bukti bayar agar kursi ${seats} tidak dibatalkan.`
+    : `Halo ${o.nama || ""}, pembayaran ${o.kode} sudah kami terima. Kursi ${seats} aman. Tunjukkan kode ${o.kode} saat masuk.`;
+  const wa = o.wa ? `<a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/${waNo(o.wa)}?text=${encodeURIComponent(msg)}">WhatsApp</a>` : "";
+  return `<article class="card" data-k="${esc(o.kode)}">
+    <div class="row1"><span class="kode">${esc(o.kode)}</span><span class="badge b-${o.status}">${o.status === "masuk" ? "SUDAH MASUK" : o.status.toUpperCase()}</span></div>
+    <dl class="kv">
+      <dt>Nama</dt><dd>${esc(o.nama || "-")}${o.kelas ? ", " + esc(o.kelas) : ""}</dd>
+      <dt>Jadwal</dt><dd>${esc(o.jadwal)}</dd>
+      <dt>Kursi</dt><dd>${esc(seats)}</dd>
+      ${o.paket ? `<dt>Paket</dt><dd>${esc(o.paket)}</dd>` : ""}
+      <dt>Total</dt><dd><b>${o.total ? rp(o.total) : "-"}</b></dd>
+      <dt>Dipesan</dt><dd class="${late ? "late" : ""}">${fmtUmur(age)}${late ? ` (lewat ${CFG.menitBatas} menit)` : ""}</dd>
+      ${o.catatan ? `<dt>Catatan</dt><dd>${esc(o.catatan)}</dd>` : ""}
+    </dl>
+    <div class="acts">
+      ${o.status === "menunggu" ? '<button class="btn ok sm" data-a="lunas">Tandai lunas</button>' : ""}
+      ${o.status === "lunas" ? '<button class="btn ok sm" data-a="masuk">Tandai sudah masuk</button>' : ""}
+      ${o.status === "masuk" ? '<button class="btn ghost sm" data-a="batalmasuk">Batalkan tanda masuk</button>' : ""}
+      ${o.status !== "menunggu" ? '<button class="btn ghost sm" data-a="belum">Kembalikan ke menunggu</button>' : ""}
+      ${wa}
+      <button class="btn bad sm" data-a="hapus">Batalkan pesanan</button>
+    </div></article>`;
+}
+
+async function load(){
+  try {
+    const [kursi, pesanan] = await Promise.all([db("GET", "kursi"), db("GET", "pesanan")]);
+    orders = build(kursi, pesanan);
+    $("eApp").textContent = "";
+    $("upd").textContent = "Diperbarui " + new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    render();
+  } catch(err){
+    $("eApp").textContent = err.message === "IZIN"
+      ? "Akun ini belum terdaftar sebagai panitia. Periksa node admin di Firebase dan aturan Rules."
+      : err.message === "SESI_HABIS" ? "Sesi habis. Silakan keluar lalu masuk lagi." : "Gagal memuat data: " + err.message;
+  }
+}
+async function start(){
+  $("login").hidden = true; $("app").hidden = false;
+  await load();
+  clearInterval(timer);
+  timer = setInterval(() => { if (!document.hidden && !busy) load(); }, 8000);
+}
+
+/* ---------- Aksi ---------- */
+async function act(kode, a){
+  const o = orders.find(x => x.kode === kode); if (!o) return;
+  const up = {};
+  if (a === "hapus"){
+    if (!confirm(`Batalkan pesanan ${kode}? Kursi ${o.seats.map(s => s.id).join(", ")} akan dikosongkan.`)) return;
+    o.seats.forEach(s => up[`kursi/${s.sk}/${s.id}`] = null);
+    up[`pesanan/${kode}`] = null;
+  } else {
+    o.seats.forEach(s => {
+      const p = `kursi/${s.sk}/${s.id}/`;
+      if (a === "lunas") up[p + "s"] = "lunas";
+      if (a === "masuk") up[p + "m"] = true;
+      if (a === "batalmasuk") up[p + "m"] = null;
+      if (a === "belum"){ up[p + "s"] = null; up[p + "m"] = null; }
+    });
+  }
+  busy = true;
+  document.querySelectorAll(`[data-k="${CSS.escape(kode)}"] button`).forEach(b => b.disabled = true);
+  try { await db("PATCH", "", up); }
+  catch(err){ $("eApp").textContent = "Gagal menyimpan: " + (err.message === "IZIN" ? "tidak punya izin." : err.message); }
+  busy = false;
+  await load();
+}
+document.addEventListener("click", e => {
+  const f = e.target.closest("[data-f]");
+  if (f){ filter = f.dataset.f; render(); return; }
+  const b = e.target.closest("[data-a]");
+  if (b){ act(b.closest("[data-k]").dataset.k, b.dataset.a); }
+});
+$("q").addEventListener("input", render);
+$("bRefresh").addEventListener("click", load);
+
+/* Lanjutkan sesi bila masih tersimpan */
+(async () => {
+  try {
+    const rt = sessionStorage.getItem("fzp_rt");
+    if (rt && !CFG.apiKey.startsWith("ISI_")){ auth = { id: "", rt, exp: 0 }; await token(); await start(); }
+  } catch(e){ auth = null; }
+})();
+</script>
+</body>
+</html>
